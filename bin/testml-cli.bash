@@ -139,6 +139,7 @@ TestML supports the following runners:
     python-tap      Python (2 or 3) w/ TAP
     python-tap      Python (2 or 3) w/ unittest
     raku-tap        Raku w/ TAP
+    ruby-tap        Ruby w/ TAP
 
 Aliases:
     coffee          Alias for coffee-mocha
