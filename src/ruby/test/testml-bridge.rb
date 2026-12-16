@@ -1,34 +1,28 @@
-# require 'testml/bridge'
-class TestMLBridge # < TestML::Bridge
+require "testml/bridge"
 
-# sub hash_lookup {
-#   my ($self, $hash, $key) = @_;
-#   $hash->{$key};
-# }
-# 
-# sub get_env {
-#   my ($self, $name) = @_;
-#   $ENV{$name};
-# }
-
-  def add(x, y)
-    return x + y
+class TestMLBridge < TestML::Bridge
+  def add(left, right)
+    left + right
   end
 
-  def sub(x, y)
-    return x - y
+  def cat(*values)
+    values.join
   end
 
-# sub cat {
-#   my ($self, $x, $y) = @_;
-# 
-#   $x . $y;
-# }
-# 
-# sub mine {
-#   bless {}, 'Mine';
-# }
+  def get_env(key)
+    ENV[key]
+  end
 
+  def hash_lookup(hash, key)
+    value = hash[key]
+    value.nil? ? TestML::NULL : value
+  end
+
+  def mine
+    Object.new
+  end
+
+  def sub(left, right)
+    left - right
+  end
 end
-
-# vim: set sw=2 sts=2 et:

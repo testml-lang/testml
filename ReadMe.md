@@ -191,13 +191,13 @@ runtime tests:
 * Python 2 - Complete.
 * Python 3 - Complete.
 * Raku - Complete.
+* Ruby - Complete.
 
 These languages are in progress, with some tests passing and available in
 the master branch:
 
 * Bash - On master. Passing 000-010.
 * Go - On master. Passing test 000-040.
-* Ruby - On master. Passing test 000-010.
 
 These languages are in various states of development on their own branch:
 * C++ - On branch wip/cpp.

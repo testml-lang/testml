@@ -1,158 +1,154 @@
-use strict; use warnings;
-package TestML::StdLib;
-use TestML::Boolean();
+# frozen_string_literal: true
 
-sub new {
-  my ($class, $run) = @_;
-  bless {run => $run}, $class;
-}
+module TestML
+  class StdLib
+    def initialize(blocks)
+      @blocks = blocks
+    end
 
-sub argv {
-  [@ARGV];
-}
+    def ArgV
+      ARGV
+    end
+    alias ARGV ArgV
 
-sub block {
-  my ($self, $selector) = @_;
-  return $self->{run}{block}
-    if not defined $selector;
-  for my $block (@{$self->{run}{ast}{data}}) {
-    if ($block->{label} eq $selector) {
-      return $block;
-    }
-  }
-  return undef;
-}
+    def Blocks
+      @blocks.dup
+    end
 
-sub blocks {
-  my ($self) = @_;
-  [@{$self->{run}{ast}{data}}];
-}
+    def Bool(value = NONE)
+      !FALSY.include?(value)
+    end
 
-sub bool {
-  my ($self, $value) = @_;
-  (defined($value) and not TestML::Boolean::isFalse($value))
-  ? TestML::Boolean::true
-  : TestML::Boolean::false;
-}
+    def Env
+      ENV.to_h
+    end
 
-sub cat {
-  my ($self, @strings) = @_;
-  my $strings = ref($strings[0]) eq 'ARRAY'
-  ? $strings[0]
-  : [@strings];
-  CORE::join '', @$strings;
-}
+    def Error(message = "")
+      Error.new(message)
+    end
 
-sub count {
-  my ($self, $list) = @_;
-  scalar @$list;
-}
+    def False
+      false
+    end
 
-sub env {
-  \%ENV;
-}
+    def Lines(string)
+      string.split("\n")
+    end
 
-sub error {
-  my ($self, $msg) = (@_, '');
-  TestMLError->new($msg);
-}
+    def None
+      NONE
+    end
 
-sub false {
-  TestML::Boolean::false();
-}
+    def Null
+      nil
+    end
 
-sub fromjson {
-  my ($self, $value) = @_;
-  $self->_json->decode($value);
-}
+    def Text(list)
+      list.map { |line| "#{line}\n" }.join
+    end
 
-sub join {
-  my ($self, $list, $separator) = @_;
-  $separator = ' ' unless defined $separator;
-  CORE::join $separator, @$list;
-}
+    def Throw(message = "")
+      raise(Error.new(message))
+    end
 
-sub lines {
-  my ($self, $text) = @_;
-  chomp $text;
-  [split "\n", $text];
-}
+    def ToJSON(value = nil)
+      format_json(value) + "\n"
+    end
 
-sub msg {
-  my ($self, $error) = (@_);
-  $error->msg;
-}
+    def True
+      true
+    end
 
-sub none {
-  return ();
-}
+    def Block(label = nil)
+      return yield if label.nil?
+      @blocks.find { |block| block["Label"] == label }
+    end
 
-sub null {
-  undef;
-}
+    def Count(list)
+      raise ArgumentError, "Expected a TestML list" unless list.is_a?(Array)
+      list.length
+    end
 
-sub split {
-  my ($self, $string, $delim, $limit) = @_;
-  $delim ||= ' ';
-  $limit ||= -1;
-  [split $delim, $string, $limit];
-}
+    def FromJSON(json)
+      raise ArgumentError, "FromJSON expects a string" unless json.is_a?(String)
+      JSON.parse(json, max_nesting: JSON_MAX_NESTING)
+    end
 
-sub sum {
-  my ($self, @list) = @_;
-  my $list = ref($list[0]) eq 'ARRAY' ? $list[0] : [@list];
-  require List::Util;
-  List::Util::sum(@$list);
-}
+    def Cat(*values)
+      Join(values.first.is_a?(Array) ? values.first : values, "")
+    end
 
-sub text {
-  my ($self, $list) = @_;
-  CORE::join "\n", @$list, '';
-}
+    def Join(list, separator = " ")
+      raise ArgumentError, "Join expects a flat list" if list.any? { |item| item.is_a?(Array) }
+      list.join(separator)
+    end
 
-sub tojson {
-  my ($self, $value) = @_;
-  $self->_json->encode($value);
-}
+    def Msg(error)
+      case error
+      when Error then error.payload
+      when StandardError then error.message
+      else raise NoMatchingPatternError, error
+      end
+    end
 
-sub throw {
-  my ($self, $msg) = @_;
-  $self->{run}{thrown} = TestMLError->new($msg);
-  return 0;
-}
+    def Regex(pattern, flags = "")
+      raise ArgumentError, "Regex expects a string pattern and flags" unless pattern.is_a?(String) && flags.is_a?(String)
+      raise ArgumentError, "Unknown TestML regex flags: #{flags}" unless /\A[imsx]*\z/.match?(flags)
 
-sub type {
-  my ($self, @value) = @_;
-  return 'none' unless @value;
-  $self->{run}->type($self->{run}->cook($value[0]));
-}
+      options = 0
+      options |= Regexp::IGNORECASE if flags.include?("i")
+      options |= Regexp::MULTILINE if flags.match?(/[ms]/)
+      options |= Regexp::EXTENDED if flags.include?("x")
+      Regexp.new(pattern, options)
+    end
 
-sub true {
-  TestML::Boolean::true();
-}
+    def Split(string, separator = nil, limit = nil, *)
+      separator = " " if separator.nil? || separator == ""
+      string.split(separator, limit.nil? || limit == 0 ? -1 : limit)
+    end
 
-#------------------------------------------------------------------------------
-my $json;
-sub _json {
-  require JSON::PP;
-  $json ||= JSON::PP->new
-    ->pretty
-    ->indent_length(2)
-    ->canonical(1)
-    ->allow_nonref;
-}
+    def Sum(*values)
+      (values.first.is_a?(Array) ? values.first : values).sum
+    end
 
-#------------------------------------------------------------------------------
-package TestMLError;
+    def Type(object = NONE)
+      case object
+      when Array then "list"
+      when Hash then "hash"
+      when Numeric then "num"
+      when NONE then "none"
+      when NULL, nil then "null"
+      when Function then "func"
+      when Regexp then "regex"
+      when Error then "error"
+      when String then "str"
+      when TrueClass, FalseClass then "bool"
+      else "native"
+      end
+    end
 
-sub new {
-  my ($class, $msg) = @_;
+    private
 
-  return bless {
-    msg => $msg
-  }, $class;
-}
+    def format_json(value, depth = 0)
+      case value
+      when Array, Hash
+        raise JSON::NestingError, "JSON nesting too deep" if depth >= JSON_MAX_NESTING
+        open, close = value.is_a?(Array) ? ["[", "]"] : ["{", "}"]
+        return open + close if value.empty?
 
-sub msg { $_[0]->{msg} }
-
-1;
+        indent = "  " * depth
+        inner = indent + "  "
+        entries = if value.is_a?(Array)
+          value.map { |item| format_json(item, depth + 1) }
+        else
+          value.sort_by { |key, _| key.to_s }.map do |key, item|
+            "#{JSON.generate(key.to_s)} : #{format_json(item, depth + 1)}"
+          end
+        end
+        "#{open}\n#{inner}#{entries.join(",\n#{inner}")}\n#{indent}#{close}"
+      when String, Numeric, true, false, nil then JSON.generate(value)
+      else raise ArgumentError, "Cannot encode TestML type #{Type(value)} as JSON"
+      end
+    end
+  end
+end
